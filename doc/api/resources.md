@@ -299,10 +299,11 @@ Aggregate value blocks:
   and `sliderThumbHoverW/H` - only the track's THICKNESS is stated, because its
   length is the row's right column, which layout cannot know without the dock's
   width; the thumb states both sides since neither follows the row.
-  `windowMinWidth`/`windowMinHeight` are the CHROME floor only - the size at
-  which toolbars, tabs and status stay usable with no dialog open. What a dialog
-  needs is added on top by `ResManager`, so a bigger dialog cannot make itself
-  unreachable.
+  `windowMinWidth`/`windowMinHeight` are the window's whole floor, the chrome's:
+  the size at which toolbars, tabs and status stay usable. A dialog never raises
+  it - `DialogPopup` makes one no larger than the area the window leaves it, its
+  text wrapping and scrolling there - since a desktop tiles a window to half the
+  screen only while its floor fits there.
 - `popup_t` (`popup.h`) - cached dropdown metrics: itemHeight, item padding,
   separator height/margins.
 - `theme_t` (`theme.h`) - the full resolved theme: per-element `font_t`s,

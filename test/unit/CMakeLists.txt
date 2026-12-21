@@ -48,7 +48,6 @@ add_executable(
     TestResManager.cpp
     TestMenuStore.cpp
     TestMenuIconRole.cpp
-    TestMinWindowSize.cpp
     TestScrollBar.cpp
     TestScrollbarRes.cpp
     TestSliderRes.cpp

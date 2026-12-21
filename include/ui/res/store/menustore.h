@@ -34,7 +34,6 @@
 #include "ui/res/store/menuheight.h"
 #include "ui/res/store/submenuentry.h"
 #include "ui/res/store/themestore.h"
-#include "ui/res/type/bound.h"
 #include "ui/res/type/button.h"
 #include "ui/res/type/changed.h"
 #include "ui/res/type/dialogtype.h"
@@ -74,11 +73,8 @@ class MenuStore final : private Common::NonCopyable {
     const Store::LayoutStore & m_layoutStore;
     const Ui::Res::ResPath &   m_resPath;
 
-    std::vector<Ui::Res::Type::button_t> m_buttons;
-    std::vector<Ui::Res::Type::menu_t>   m_menus;
-    // Widest and tallest dialog any menu item declares. A dialog cannot reflow,
-    // so this is what the window has to stay big enough to show.
-    Ui::Res::Type::bound_t                m_maxDialog {};
+    std::vector<Ui::Res::Type::button_t>  m_buttons;
+    std::vector<Ui::Res::Type::menu_t>    m_menus;
     std::unordered_map<id_t, std::string> m_actionMap; // element id -> actionKey (menus + items + buttons)
     // Node lookup by id and by hierarchical key, both rebuilt by buildIndexes.
     // The chrome resolves a node per element per render, so these have to be hash
@@ -139,9 +135,6 @@ public:
         return (Ui::kindOf(id) == Ui::IdKind::ToolbarButton && serial < m_buttons.size()) ? &m_buttons.at(serial)
                                                                                           : nullptr;
     }
-
-    // Size (w/h, CSS) of the largest dialog the menus declare; x/y unused
-    [[nodiscard]] const Ui::Res::Type::bound_t & maxDialog() const { return m_maxDialog; }
 
     [[nodiscard]] std::string actionKeyFor(id_t elementId) const { return lookup(m_actionMap, elementId); }
 
@@ -323,9 +316,6 @@ public:
                 Common::Json::string(dialogJson, menuKeyName(MenuKey::Width)));
             item.dialog.height = Ui::Convert::parseCssNumber(
                 Common::Json::string(dialogJson, menuKeyName(MenuKey::Height)));
-
-            m_maxDialog.w = std::max(m_maxDialog.w, item.dialog.width);
-            m_maxDialog.h = std::max(m_maxDialog.h, item.dialog.height);
         }
 
         // An icon that is not a file is a role name from icon-defaults.json, so a
@@ -367,7 +357,6 @@ public:
 
         auto oldMenus = m_menus;
         m_menus.clear();
-        m_maxDialog = {}; // recomputed by the parse below, so a removed dialog shrinks it back
         for (const auto & entry : std::filesystem::directory_iterator(dir)) {
             if (entry.path().extension() == ".json") {
                 nlohmann::json j;

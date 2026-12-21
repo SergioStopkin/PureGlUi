@@ -91,13 +91,13 @@ git clone https://github.com/SergioStopkin/PureGlUi.git
 cd PureGlUi
 
 # Build the demo / run the tests
-./build.sh rel                              # release (the pureglui demo)
-./build.sh dev                              # development (debug + ASAN)
-./build.sh test                             # unit + component tests
-./build.sh ut                               # unit tests only
-./build.sh ct                               # component tests only
-./build.sh cov                              # coverage build
-./build.sh rel wl                           # any mode but cov, on native Wayland (GNU/Linux)
+./build.sh rel                      # release (the pureglui demo)
+./build.sh dev                      # development (debug + ASAN)
+./build.sh test                     # unit + component tests
+./build.sh ut                       # unit tests only
+./build.sh ct                       # component tests only
+./build.sh cov                      # coverage build
+./build.sh rel wl                   # any mode but cov, on native Wayland (GNU/Linux)
 ```
 
 `ut` and `ct` build one suite each, so a compile failure names the suite it came
@@ -108,12 +108,12 @@ build dir of its own (`cmake-build-release-wayland`).
 ## Usage
 
 ```bash
-./run.sh rel                                # run the demo
-./run.sh dev                                # run the development build
-./run.sh test [-f "*TestName*"] # both suites, exit codes summed
-./run.sh ut   [-f "*TestName*"] # unit tests only
-./run.sh ct   [-f "*TestName*"] # component tests only; -f is --gtest_filter=
-./run.sh ct wl [-f "*TestName*"] # any mode, its native Wayland build
+./run.sh rel                        # run the demo
+./run.sh dev                        # run the development build
+./run.sh test  [-f "*TestName*"]    # both suites, exit codes summed
+./run.sh ut    [-f "*TestName*"]    # unit tests only
+./run.sh ct    [-f "*TestName*"]    # component tests only; -f is --gtest_filter=
+./run.sh ct wl [-f "*TestName*"]    # any mode, its native Wayland build
 ```
 
 The demo opens a window with the full UI chrome (top menu, toolbars, tabs,

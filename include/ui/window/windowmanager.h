@@ -807,16 +807,17 @@ public:
                                        symbolicIcon.empty() ? std::string {} : resPath.icon(symbolicIcon));
     }
 
-    // Push the res-derived floor to the window manager. Re-applied on reload, so
-    // a res edit that adds a bigger dialog raises it without a restart.
+    // Push layout's floor to the window manager, re-applied on reload. The chrome's alone, never
+    // a dialog's, which fits itself to the window: a desktop tiles a window to half the screen
+    // only while its floor fits there
     void applyMinWindowSize()
     {
         if (!m_main) {
             return;
         }
-        const Ui::Res::Type::bound_t minSize = m_resManager.minWindowSize();
-        const fpx_t                  minW    = toPhys(minSize.w);
-        const fpx_t                  minH    = toPhys(minSize.h);
+        const auto & layout = m_resManager.layout();
+        const fpx_t  minW   = toPhys(layout.windowMinWidth);
+        const fpx_t  minH   = toPhys(layout.windowMinHeight);
         m_main->window().setMinSize(minW, minH);
         const fpx_t width  = m_geometry.width();
         const fpx_t height = m_geometry.height();
@@ -873,8 +874,6 @@ public:
             applyWindowIcon();
         }
 
-        // Unconditional: the floor is derived from the layout AND the menus'
-        // dialog sizes, so no single Changed bit covers it
         applyMinWindowSize();
 
         // Main window: setBackground() calls makeCurrent() internally
@@ -1301,9 +1300,10 @@ public:
             m_main->renderer().resize(width, height);
         }
 
-        m_dialog.recenter();
-
         m_hostSurfaces.fitToResizedWindow();
+
+        // After the content: a dialog made again at another size reads what stands under it
+        m_dialog.recenter();
     }
 
     // -------- Ui::IEventApp Interface --------

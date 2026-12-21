@@ -19,7 +19,8 @@
  * @file TestDialogRecapture.cpp
  * @brief What stands under an open dialog's corners is read as it opens, and again on the
  *        first main frame after a resize recentres it - never on every main frame, which over
- *        a host's view would read the view and draw the dialog again whole each time
+ *        a host's view would read the view and draw the dialog again whole each time. And a
+ *        resize leaving the dialog less room than its size makes it again inside what is left
  *
  * Popups as windows of their own, where a recapture asks for the dialog's own frame: the
  * trace of it the render queue keeps. Composited, where a main frame that read the dialog
@@ -39,6 +40,7 @@
 #include "ui/res/type/dialog.h"
 #include "ui/res/type/dialogtype.h"
 #include "ui/shell.h"
+#include "ui/type.h"
 #include "ui/window/popup/dialogwindow.h"
 #include "ui/window/windowmanager.h"
 
@@ -163,6 +165,26 @@ protected:
 
     // The keyboard's focus moved onto a button, which asks for the dialog's own frame
     void focusAButton() { windowManager().dialog().keyPress("Right"); }
+};
+
+// A dialog fitted to the window, never the window held to a dialog's size
+class DialogFitTest : public OpenDialogTest {
+protected:
+    void SetUp() override
+    {
+        OpenDialogTest::SetUp();
+        if (m_isInitialized) {
+            openDialog();
+        }
+    }
+
+    // The window resized to leave an area `width` by `height` CSS px inside the chrome
+    void resizeToArea(Ui::fpx_t width, Ui::fpx_t height)
+    {
+        const Ui::Res::Type::bound_t area = windowManager().dialog().area();
+        windowManager().onMainWindowResize(windowManager().windowWidth() - Ui::toPhys(area.w - width),
+                                           windowManager().windowHeight() - Ui::toPhys(area.h - height));
+    }
 };
 
 } // namespace
@@ -315,4 +337,48 @@ TEST_F(CompositedDialogTest, AReadOnAMainFrameLeavesItsLaterOwnFramesDrawnWithAM
     focusAButton();
     settle(true);
     EXPECT_NE(dialogPixels(), before) << "a read left its own frames skipped after it; " << m_read;
+}
+
+// A window leaving less room than the dialog's own size has it made again inside what is left
+TEST_F(DialogFitTest, AWindowTooSmallForItFitsItIntoTheAreaLeft)
+{
+    const Ui::Res::Type::bound_t before = windowManager().dialog().window()->bound();
+    resizeToArea(200.0F, 100.0F); // under the 300 by 200 openDialog asks for
+
+    const Ui::Window::Popup::DialogWindow * shown = windowManager().dialog().window();
+    ASSERT_NE(shown, nullptr) << m_read;
+    const Ui::Res::Type::bound_t area   = windowManager().dialog().area();
+    const Ui::Res::Type::bound_t placed = shown->bound();
+    EXPECT_LT(placed.w, before.w) << m_read;
+    EXPECT_LT(placed.h, before.h) << m_read;
+    EXPECT_GE(placed.x, Ui::toPhysEdge(area.x)) << m_read;
+    EXPECT_GE(placed.y, Ui::toPhysEdge(area.y)) << m_read;
+    EXPECT_LE(placed.x + placed.w, Ui::toPhysEdge(area.x + area.w)) << m_read;
+    EXPECT_LE(placed.y + placed.h, Ui::toPhysEdge(area.y + area.h)) << m_read;
+}
+
+// Room given back gives it its own size back
+TEST_F(DialogFitTest, AWindowGrownBackGivesItItsOwnSizeAgain)
+{
+    const Ui::fpx_t              width  = windowManager().windowWidth();
+    const Ui::fpx_t              height = windowManager().windowHeight();
+    const Ui::Res::Type::bound_t before = windowManager().dialog().window()->bound();
+    resizeToArea(200.0F, 100.0F);
+    windowManager().onMainWindowResize(width, height);
+
+    const Ui::Window::Popup::DialogWindow * shown = windowManager().dialog().window();
+    ASSERT_NE(shown, nullptr) << m_read;
+    EXPECT_EQ(shown->bound(), before) << m_read;
+}
+
+// Negative: a resize leaving it room keeps its window - made again only for another size,
+// never at a scale whose pixels round its size another way at another place
+TEST_F(DialogFitTest, AResizeLeavingItRoomKeepsItsWindow)
+{
+    const Ui::id_t windowId = windowManager().dialog().window()->subscribeId();
+    for (int step = 1; step <= 3; ++step) {
+        windowManager().onMainWindowResize(windowManager().windowWidth() - 1.0F, windowManager().windowHeight() - 1.0F);
+        ASSERT_NE(windowManager().dialog().window(), nullptr) << "step " << step << "; " << m_read;
+        EXPECT_EQ(windowManager().dialog().window()->subscribeId(), windowId) << "step " << step << "; " << m_read;
+    }
 }

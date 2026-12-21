@@ -19,8 +19,9 @@
 
 // What the OS itself says of a window - whether it is on screen, where its content stands,
 // which pixels its shape shows - and what it does to one: its largest state, and a move or a
-// resize as its own frame makes them, for a test to hold the framework's own answers against.
-// Physical px, x right and y down from the primary screen's top-left
+// resize as its own frame makes them, and what it tells its OS of its size, for a test to hold the
+// framework's own answers against. Physical px unless said otherwise, x right and y down from the
+// primary screen's top-left
 
 #include "common/bit.h"
 #include "common/time.h"
@@ -595,6 +596,85 @@ inline LRESULT CALLBACK sendDpiOnMove(int code, WPARAM wParam, LPARAM lParam)
 {
     window.moveResize(asked);
     return setDpi(window, dpi);
+}
+
+#endif
+
+// What the window tells its OS of its size: the least it may be, in CSS px, none where it says
+// none, and whether it may be made any larger, maximized included - all a window manager needs
+// to tile it to half the screen, by a key or a drag to its edge, while that least fits there
+#ifdef _WIN32
+
+// A WM_GETMINMAXINFO's MINMAXINFO through its LPARAM, as Windows passes it: the same sanctioned
+// pointer-to-integer exception as asLParam(rect)
+inline LPARAM asLParam(MINMAXINFO * info)
+{
+    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast)
+    return reinterpret_cast<LPARAM>(info);
+}
+
+// The least track size the window answers WM_GETMINMAXINFO with, its frame taken off it
+[[nodiscard]] inline Ui::Res::Type::bound_t minSizeOf(const Ui::IWindow & window)
+{
+    MINMAXINFO info {};
+    SendMessageW(window.nativeHandle(), WM_GETMINMAXINFO, 0, asLParam(&info));
+    RECT frame {};
+    RECT client {};
+    GetWindowRect(window.nativeHandle(), &frame);
+    GetClientRect(window.nativeHandle(), &client);
+    const LONG frameWidth  = frame.right - frame.left - client.right;
+    const LONG frameHeight = frame.bottom - frame.top - client.bottom;
+    return { .w = Ui::toCss(static_cast<int>(info.ptMinTrackSize.x - frameWidth)),
+             .h = Ui::toCss(static_cast<int>(info.ptMinTrackSize.y - frameHeight)) };
+}
+
+// A frame that resizes, and a maximize button
+[[nodiscard]] inline bool isResizable(const Ui::IWindow & window)
+{
+    const LONG_PTR style = GetWindowLongPtrW(window.nativeHandle(), GWL_STYLE);
+    return Common::Bit::And(style, WS_THICKFRAME) != 0 && Common::Bit::And(style, WS_MAXIMIZEBOX) != 0;
+}
+
+#elifdef __APPLE__
+
+// contentMinSize, in points, which the framework takes for CSS px (MacOsWindow::setMinSize)
+[[nodiscard]] inline Ui::Res::Type::bound_t minSizeOf(const Ui::IWindow & window)
+{
+    const NSSize least = [[window.nativeHandle() window] contentMinSize];
+    return { .w = static_cast<Ui::fpx_t>(least.width), .h = static_cast<Ui::fpx_t>(least.height) };
+}
+
+// A resizable style, and a most size past the least
+[[nodiscard]] inline bool isResizable(const Ui::IWindow & window)
+{
+    NSWindow *   nsWindow = [window.nativeHandle() window];
+    const NSSize least    = [nsWindow contentMinSize];
+    const NSSize most     = [nsWindow contentMaxSize];
+    return Common::Bit::And([nsWindow styleMask], NSWindowStyleMaskResizable) != 0 && most.width > least.width
+        && most.height > least.height;
+}
+
+#elifdef HAVE_X11
+
+// WM_NORMAL_HINTS' least size
+[[nodiscard]] inline Ui::Res::Type::bound_t minSizeOf(const Ui::IWindow & window)
+{
+    XSizeHints hints {};
+    long       supplied = 0; // NOLINT(google-runtime-int)
+    if (XGetWMNormalHints(window.nativeDisplay(), window.nativeHandle(), &hints, &supplied) == 0
+        || Common::Bit::And(hints.flags, PMinSize) == 0) {
+        return {};
+    }
+    return { .w = Ui::toCss(hints.min_width), .h = Ui::toCss(hints.min_height) };
+}
+
+// No most size in WM_NORMAL_HINTS
+[[nodiscard]] inline bool isResizable(const Ui::IWindow & window)
+{
+    XSizeHints hints {};
+    long       supplied = 0; // NOLINT(google-runtime-int)
+    return XGetWMNormalHints(window.nativeDisplay(), window.nativeHandle(), &hints, &supplied) == 0
+        || Common::Bit::And(hints.flags, PMaxSize) == 0;
 }
 
 #endif

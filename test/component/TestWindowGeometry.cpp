@@ -111,12 +111,11 @@ TEST_F(WindowGeometryTest, DialogAreaIsInsetByTheDialogMarginOnEverySide)
     EXPECT_FLOAT_EQ(area.y + area.h, Ui::toCss(WINDOW_H) - layout.statusBar.height - margin);
 }
 
-// The floor exists so the largest dialog fits in this area; if the two ever
-// disagree, a dialog is unreachable at the smallest allowed window
-TEST_F(WindowGeometryTest, TheWindowFloorLeavesRoomForTheLargestDialog)
+// At the smallest window layout allows, the chrome still leaves a dialog an area to fit into
+TEST_F(WindowGeometryTest, TheWindowFloorLeavesADialogAnArea)
 {
-    const auto min = resManager.minWindowSize();
-    windowManager.onMainWindowResize(phys(min.w), phys(min.h));
+    const auto & layout = resManager.layout();
+    windowManager.onMainWindowResize(phys(layout.windowMinWidth), phys(layout.windowMinHeight));
 
     const auto area = windowManager.dialog().area();
     EXPECT_GT(area.w, 0.0F);

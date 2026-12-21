@@ -49,13 +49,16 @@ COV_FILE_FUNC_LIMIT=100.0%
 COV_SOURCE_DIR=test/unit
 COV_RESULT_DIR=$RESULT_PREFIX-coverage
 
-# Detect CPU count for parallel build
+# Detect CPU count for parallel build. One core is left free on a developer's machine, so it stays usable during a
+# build - not in CI (CI is set there), whose runners have 2 cores for a private repo: one job would compile alone
 if command -v nproc >/dev/null 2>&1; then
     JOBS=$(nproc)
 else
     JOBS=$(sysctl -n hw.ncpu)
 fi
-JOBS=$(( JOBS - 1 ))
+if [[ -z $CI && $JOBS -gt 1 ]]; then
+    JOBS=$(( JOBS - 1 ))
+fi
 
 USAGE_TEXT="This is standard usage text. Please specify the required one."
 PrintUsageAndExit()

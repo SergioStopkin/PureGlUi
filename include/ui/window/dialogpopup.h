@@ -36,6 +36,7 @@
 #include "ui/window/resolveddialogof.h"
 #include "ui/window/underlay.h"
 
+#include <algorithm>
 #include <functional>
 #include <iostream>
 #include <string>
@@ -43,8 +44,8 @@
 
 namespace Ui::Window {
 
-// The modal dialog: its window made centred in the area inside the chrome, brought up,
-// keyed, recentred on a resize and closed - what it closed with kept for the host's close
+// The modal dialog: its window made centred in the area inside the chrome and no larger
+// than it, brought up, keyed, recentred on a resize and closed - what it closed with kept for the host's close
 // hook. The window is the WindowManager's, a slot it hands in, with what the pointer does
 // once the dialog is gone (`rehover`)
 class DialogPopup final : private Common::NonCopyable {
@@ -97,12 +98,12 @@ public:
                                                                   m_resManager.localeManager(),
                                                                   m_contentResolver);
 
-        // Centred in the area inside the chrome, at its own size or res's
+        // Centred in the area inside the chrome, at as much of its size as fits there
+        m_size                              = sizeOf(resolved);
         const auto &                 layout = m_resManager.layout().dialog;
-        const Ui::Res::Type::bound_t bound  = Ui::Window::Popup::DialogWindow::centeredBoundOf(
-            area(),
-            resolved.width > 0 ? resolved.width : layout.width,
-            resolved.height > 0 ? resolved.height : layout.height);
+        const Ui::Res::Type::bound_t bound  = Ui::Window::Popup::DialogWindow::centeredBoundOf(area(),
+                                                                                               m_size.w,
+                                                                                               m_size.h);
         if (!m_popups.make(
                 bound,
                 layout.border.scaled(g_config.scale),
@@ -177,13 +178,19 @@ public:
     }
 
     // Recentred in the area left after a resize: position only - the next main frame
-    // recaptures its corners
+    // recaptures its corners. Made again where that area fits it at another size, as a
+    // reload reopens it, since a popup's window keeps the size it was made at
     void recenter()
     {
-        if (m_slot.connector) {
-            m_slot.connector->window().recenter(area());
-            m_isMoved = true;
+        if (!m_slot.connector) {
+            return;
         }
+        if (sizeOf(m_lastData) != m_size) {
+            open(Ui::Res::Type::dialog_t(m_lastData));
+            return;
+        }
+        m_slot.connector->window().recenter(area());
+        m_isMoved = true;
     }
 
 private:
@@ -200,7 +207,18 @@ private:
     std::function<std::wstring(const std::string &)> m_contentResolver;
     Ui::Res::Type::DialogAction m_lastResult = Ui::Res::Type::DialogAction::None; // what the dialog closed with
     Ui::Res::Type::dialog_t     m_lastData;                                       // and on what
-    bool m_isMoved = false; // recentred since its corners were read, read again on the next main frame
+    Ui::Res::Type::bound_t      m_size; // CSS, what of its size fitted as it was made, x/y unused
+    bool m_isMoved = false;             // recentred since its corners were read, read again on the next main frame
+
+    // Its own size, else res's, CSS px, no larger than the area: the window is never held
+    // to a dialog's size, its text wrapping and scrolling in what is left; x/y unused
+    [[nodiscard]] Ui::Res::Type::bound_t sizeOf(const Ui::Res::Type::dialog_t & dialog) const
+    {
+        const auto &                 layout = m_resManager.layout().dialog;
+        const Ui::Res::Type::bound_t room   = area();
+        return { .w = std::min(dialog.width > 0 ? dialog.width : layout.width, room.w),
+                 .h = std::min(dialog.height > 0 ? dialog.height : layout.height, room.h) };
+    }
 };
 
 } // namespace Ui::Window

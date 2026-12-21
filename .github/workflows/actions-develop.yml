@@ -2,6 +2,12 @@ name: Develop
 
 on: [push, pull_request]
 
+# bash by name runs as `bash -e -o pipefail`, the unnamed default as `bash -e` alone: without pipefail a
+# piped step would pass whatever the first command exits with
+defaults:
+  run:
+    shell: bash
+
 jobs:
   linux-all-steps:
     if:       github.ref != 'refs/heads/release'
@@ -131,9 +137,6 @@ jobs:
     if:       github.ref != 'refs/heads/release'
     runs-on:  windows-latest
     timeout-minutes: 120
-    defaults:
-      run:
-        shell: bash
 
     steps:
       - uses: actions/checkout@v5

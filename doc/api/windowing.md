@@ -120,7 +120,7 @@ void apply(Ui::Res::Type::changes_t changed); // push resource changes to all wi
 
 - `MainFrame` (`window/mainframe.h`, kept to `WindowManager`, which forwards `swapAfterResize` alone) - the one place the main window is drawn and presented: `renderQueued` drains the render queue (main window, then each popup with a frame of its own due), `renderAndSwap` draws main with every composite in, `recapture(slot)` recaptures one popup's corners off a fresh main frame, `present(slot)` brings a popup just made up, never flat, and `swapAfterResize` flushes X11's EGL surface to a new size.
 - `MenuPopups` (`window/menupopups.h`, `menus()`) - the menu and its submenu: `make(bound, radii, bg)` then `show(menu)`, `close(syncDisplay)`, `isOpen`/`hasSubmenu`/`window`/`submenuWindow`, `followsParent`, `hideForResize`, `moveBy`, `contains`, `mainPointOf`, `cssWidthOf`, `reopenSubmenu`, `activeItemId`/`setActiveItem`; the submenu a hovered item opens is its own (`followItemHover`).
-- `DialogPopup` (`window/dialogpopup.h`, `dialog()`) - `open(dialog)`, `close`, `isOpen`, `window`, `keyPress`, `recenter`, `area`, `lastAction`/`lastData`, and the two hooks above.
+- `DialogPopup` (`window/dialogpopup.h`, `dialog()`) - `open(dialog)`, `close`, `isOpen`, `window`, `keyPress`, `recenter`, `area`, `lastAction`/`lastData`, and the two hooks above. A dialog is made at its own size, else layout's, no larger than `area()`; `recenter` after a resize moves it, or makes it again where the area fits it at another size, since a popup's window keeps the size it was made at.
 - `TabSwitcherPopup` (`window/tabswitcherpopup.h`, `tabSwitcher()`) - the Ctrl+Tab list's window (below).
 
 These are driven by `Ui::Shell` (`MenuBar`, `TabSwitcher`, its dialog intents); hosts use the shell API rather than calling them directly. A dialog or the Ctrl+Tab list closed hands the pointer back through the `rehover` its part is given at construction - the one way a part reaches back into `WindowManager`.
@@ -493,17 +493,16 @@ void setInputTransparent(bool isInputTransparent);                  // before cr
 
 Header: `include/ui/window/popup/dialogwindow.h`
 
-`final class DialogWindow : public PopupWindow`. A modal dialog window - owns the dialog-specific window logic (sizing from `res` dialog config, centering on the parent between the top chrome and status bar, creation). The `DialogRenderer` pairing lives in the coordinator's `Connector`.
+`final class DialogWindow : public PopupWindow`. A modal dialog window, made as every popup is (`PopupWindows::make`) and focusable. Its size is `DialogPopup`'s to choose; the `DialogRenderer` pairing lives in the coordinator's `Connector`.
 
 ```cpp
 explicit DialogWindow(Ui::PubSub::Subscribe & subscribe, id_t subscribeId = Ui::INVALID_ID);
-bool open(NativeWindow & parentWindow, const Ui::Res::ResManager & resManager,
-          const Ui::Res::Type::dialog_t & dialog);                  // window only; coordinator emplaces renderer after
-void recenter(const Ui::Res::Type::bound_t & parentBound, fpx_t uiTop, fpx_t uiBottom);
+void recenter(const Ui::Res::Type::bound_t & area);
+static Ui::Res::Type::bound_t centeredBoundOf(const Ui::Res::Type::bound_t & area, fpx_t cssW, fpx_t cssH);
 ```
 
-- `open(...)` - sizes from `dialog.width/height` (or the layout defaults), centers on the parent between `uiTop`/`uiBottom`, applies the theme background and scaled corner radii, and creates the window. Returns `false` on creation failure. The coordinator emplaces the renderer afterward.
-- `recenter(...)` - re-center on window resize (positions snapped to integer pixels to avoid sub-pixel composite misalignment on XWayland).
+- `recenter(area)` - moves it to the middle of `area` (CSS px) at the size it has.
+- `centeredBoundOf(area, cssW, cssH)` - a `cssW` by `cssH` dialog centred in `area`, in physical px, its edges on the pixels GL draws from (`toPhysEdge`).
 
 ## Platform peers
 

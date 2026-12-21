@@ -46,7 +46,6 @@
 #include "ui/res/store/menustore.h"
 #include "ui/res/store/shortcutstore.h"
 #include "ui/res/store/themestore.h"
-#include "ui/res/type/bound.h"
 #include "ui/res/type/button.h"
 #include "ui/res/type/changed.h"
 #include "ui/res/type/colorpair.h"
@@ -218,22 +217,6 @@ public:
     const std::string &                        tabArrowLeft() const { return m_layoutStore.layout().tabArrowIconLeft; }
     const std::string & tabArrowRight() const { return m_layoutStore.layout().tabArrowIconRight; }
     const std::unordered_map<std::string, Ui::intent_t> & shortcuts() const { return m_shortcutStore.shortcuts(); }
-
-    // Smallest the main window may be (CSS): the authored chrome floor, raised to
-    // what the largest dialog needs. A dialog is fixed-size and centred inside the
-    // chrome, so fitting it costs its own size plus the bars it sits between and
-    // its margin. Derived rather than authored twice: a bigger dialog raises the
-    // floor by itself. x/y unused.
-    [[nodiscard]] Ui::Res::Type::bound_t minWindowSize() const
-    {
-        const auto & layout    = m_layoutStore.layout();
-        const auto & maxDialog = m_menuStore.maxDialog();
-        const fpx_t  margin    = layout.dialog.margin * 2.0F;
-        const fpx_t  sides     = layout.leftToolbar.width + layout.rightToolbar.width + margin;
-        const fpx_t  bands     = layout.topMenu.height + layout.workspaceTab.height + layout.statusBar.height + margin;
-        return { .w = std::max(layout.windowMinWidth, maxDialog.w + sides),
-                 .h = std::max(layout.windowMinHeight, maxDialog.h + bands) };
-    }
 
     // Resolved icon default for a role from icon-defaults.json. Returns an empty
     // icon when the role is unknown - call sites should treat that as "no marker".
