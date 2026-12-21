@@ -137,51 +137,38 @@ jobs:
     if:       github.ref != 'refs/heads/release'
     runs-on:  windows-latest
     timeout-minutes: 120
+    # To attach a dependency bundle to a release (vcpkg-windows.sh build)
+    permissions:
+      contents: write
 
     steps:
       - uses: actions/checkout@v5
 
-      - name: Restore vcpkg cache
-        id:   vcpkg-cache
-        uses: actions/cache/restore@v5
-        with:
-          path: C:/vcpkg/installed
-          key:  vcpkg-x64-windows-release-${{hashFiles('.github/dependencies/windows')}}
+      # The libraries prebuilt once per list and attached to a release (vcpkg-windows.sh): the run
+      # whose list has none yet builds it, most of an hour, and every run after downloads it.
+      # The runner has MSVC already, so nothing else of dependency.sh is needed
+      - name: Build Dependencies Unless Prebuilt
+        env:
+          GH_TOKEN: ${{github.token}}
+        run:  ./vcpkg-windows.sh build
 
       - name: Setup Dependencies
-        if:   steps.vcpkg-cache.outputs.cache-hit != 'true'
-        run:  ./dependency.sh
-
-      - name: Save vcpkg cache
-        if:   steps.vcpkg-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v5
-        with:
-          path: C:/vcpkg/installed
-          key:  vcpkg-x64-windows-release-${{hashFiles('.github/dependencies/windows')}}
-
-      - name: Build Release
         env:
-          VCPKG_TARGET_TRIPLET: x64-windows-release
-          CMAKE_TOOLCHAIN_FILE: C:/vcpkg/scripts/buildsystems/vcpkg.cmake
-          MSYS_NO_PATHCONV: 1
+          GH_TOKEN: ${{github.token}}
+        run:  ./vcpkg-windows.sh fetch
+
+      # build.sh sets the triplet and the bundle's toolchain file itself
+      - name: Build Release
         run:  ./build.sh rel
 
       - name: Build Unit Tests
-        env:
-          VCPKG_TARGET_TRIPLET: x64-windows-release
-          CMAKE_TOOLCHAIN_FILE: C:/vcpkg/scripts/buildsystems/vcpkg.cmake
-          MSYS_NO_PATHCONV: 1
         run:  ./build.sh ut
 
       - name: Build Component Tests
-        env:
-          VCPKG_TARGET_TRIPLET: x64-windows-release
-          CMAKE_TOOLCHAIN_FILE: C:/vcpkg/scripts/buildsystems/vcpkg.cmake
-          MSYS_NO_PATHCONV: 1
         run:  ./build.sh ct
 
-      # Mesa (software GL) is cached and fetched independently of the vcpkg
-      # cache gate so GL test coverage is deterministic on every run - the
+      # Mesa (software GL) is cached and fetched on every run, so GL test
+      # coverage is deterministic - the
       # runner has no hardware GL driver, so run.sh deploys Mesa and TestGlSmoke
       # exercises the full GL render path instead of the GL 1.1 early-return.
       # Restore + save rather than cache: the save runs only once the fetch has
@@ -205,16 +192,10 @@ jobs:
           path: 3rd/mesa
           key:  mesa-dist-win-release-msvc
 
-      # Prepend the vcpkg bin dir so the runtime DLLs (cairo/rsvg/freetype/glew/...)
-      # resolve if applocal deploy misses any.
       - name: Run Unit Tests
-        run: |
-          export PATH="/c/vcpkg/installed/x64-windows-release/bin:$PATH"
-          ./run.sh ut
+        run:  ./run.sh ut
 
       # The X11 corner-capture suite is compiled out here (HAVE_X11); TestGlSmoke
       # runs on Mesa, which run.sh deploys next to the binary. At 1.25x as on Linux
       - name: Run Component Tests
-        run: |
-          export PATH="/c/vcpkg/installed/x64-windows-release/bin:$PATH"
-          PUREGLUI_SCALE=1.25 ./run.sh ct
+        run:  PUREGLUI_SCALE=1.25 ./run.sh ct

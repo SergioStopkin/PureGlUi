@@ -20,6 +20,11 @@ if [[ $1 == "wl" ]]; then
 fi
 BUILD_DIR=$BUILD_DIR_REL$SUFFIX
 
+# The prebuilt libraries' DLLs (vcpkg-windows.sh), for any applocal deploy left out of a binary's dir
+if [[ "$OS" == "Windows_NT" ]]; then
+    export PATH="$PWD/$VCPKG_DIR/installed/$VCPKG_TRIPLET/bin:$PATH"
+fi
+
 # A suite's -f <pattern> is gtest's --gtest_filter=<pattern>
 if [[ $MODE == "test" || $MODE == "ut" || $MODE == "ct" ]]; then
     ARGS=()

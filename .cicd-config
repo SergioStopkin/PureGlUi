@@ -17,6 +17,12 @@ TARGET_TEST="$TARGET_UT $TARGET_CT"
 
 CMAKE_SOURCE_DIR=.
 
+# Windows libraries, prebuilt by vcpkg-windows.sh once per list into a release of VCPKG_BUNDLE_REPO,
+# and unpacked into VCPKG_DIR (gitignored) with the toolchain file build.sh hands CMake
+VCPKG_TRIPLET=x64-windows-release
+VCPKG_DIR=3rd/vcpkg
+VCPKG_BUNDLE_REPO=SergioStopkin/PureGlUi
+
 BUILD_PREFIX=cmake-build
 # Windows: build on local disk to avoid shared folder corruption
 if [[ "$OS" == "Windows_NT" ]]; then

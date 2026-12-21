@@ -23,8 +23,9 @@ if [[ "$OS" == "Windows_NT" ]]; then
     # MSVC: VS generator is multi-config, --config must be explicit at build time
     # /p:TrackFileAccess=false - disable MSBuild .tlog file tracking (breaks on some shared filesystems)
     BUILD_ARGS="--config Release -- /p:TrackFileAccess=false"
-    export VCPKG_TARGET_TRIPLET=x64-windows-release
-    export CMAKE_TOOLCHAIN_FILE=C:/vcpkg/scripts/buildsystems/vcpkg.cmake
+    export VCPKG_TARGET_TRIPLET=$VCPKG_TRIPLET
+    # The toolchain file vcpkg-windows.sh's bundle carries, by the Windows path CMake reads
+    export CMAKE_TOOLCHAIN_FILE=`pwd -W`/$VCPKG_DIR/scripts/buildsystems/vcpkg.cmake
     export MSYS_NO_PATHCONV=1
     CMAKE_ARGS="-DVCPKG_TARGET_TRIPLET=$VCPKG_TARGET_TRIPLET -DCMAKE_TOOLCHAIN_FILE=$CMAKE_TOOLCHAIN_FILE"
 else

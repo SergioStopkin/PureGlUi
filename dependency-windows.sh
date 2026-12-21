@@ -7,8 +7,6 @@
 
 set -e
 
-DEPS_DIR=".github/dependencies"
-
 # --- Visual Studio 2022 Build Tools (MSVC + Windows SDK) ---
 # vswhere ships with any VS installer and is the canonical MSVC detector.
 # Two distinct gaps need two different actions: no VS at all -> winget install;
@@ -37,15 +35,9 @@ fi
 # install becomes visible in a NEWLY opened shell.
 command -v cmake >/dev/null 2>&1 || winget install -e --id Kitware.CMake
 
-# --- vcpkg (the Windows equivalent of apt/brew for C++ libraries) ---
-# Bootstrapped into C:\vcpkg - the path build.sh hardcodes as the CMake
-# toolchain. Pre-installed on CI runners, so the clone is skipped there.
-VCPKG_DIR="/c/vcpkg"
-if [[ ! -x "$VCPKG_DIR/vcpkg.exe" ]]; then
-    git clone https://github.com/microsoft/vcpkg "$VCPKG_DIR"
-    "$VCPKG_DIR/bootstrap-vcpkg.bat"
-fi
-"$VCPKG_DIR/vcpkg.exe" install $(grep -v '^#' $DEPS_DIR/windows) --triplet x64-windows-release
+# --- The C++ libraries, prebuilt by vcpkg into 3rd/vcpkg (gitignored) ---
+# Downloaded, never built here: vcpkg-windows.sh says how the bundle is made
+./vcpkg-windows.sh fetch
 
 # --- Mesa (software OpenGL driver) into 3rd/mesa (gitignored) ---
 # All Mesa logic (fetch + conditional deploy) lives in mesa-windows.sh; the
